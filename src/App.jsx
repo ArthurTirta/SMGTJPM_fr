@@ -17,6 +17,8 @@ import Home from './Pages/Home'
 import Games from './Pages/games'
 import BerandaEcom from './Pages/ecommerce'
 import EcomDetail from './Pages/ecom_comp/ecom_detail'
+import EcomAddProduct from './Pages/ecom_comp/ecom_add_product'
+import AI_tryon from './section/AI_tryon'
 import AI from './section/AI'
 
 /** Pelacak halaman: log ke console setiap kali route berubah */
@@ -50,6 +52,8 @@ function App() {
       <Route path='/games' element={<Games/>}/>
       <Route path='*' element={<Home/>}/>
       <Route path='/ecommerce' element={<BerandaEcom/>}/>
+      <Route path='/ecommerce/add' element={<EcomAddProduct/>}/>
+      <Route path='/ecommerce/:id/tryon' element={<AI_tryon/>}/>
       <Route path='/ecommerce/:id' element={<EcomDetail/>}/>
     </Routes>
     <AI />

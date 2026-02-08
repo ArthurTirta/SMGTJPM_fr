@@ -4,6 +4,28 @@ import Navbar from '../../section/Navbar';
 
 const API_BASE = 'http://localhost:8000/api/v1';
 
+/** True if value is full URL (jangan lewat proxy backend). */
+function isAbsoluteUrl(value) {
+  if (!value || typeof value !== 'string') return false;
+  const s = value.trim();
+  return s.startsWith('http://') || s.startsWith('https://');
+}
+
+/** Daftar URL gambar: utamakan images_minio (proxy), fallback pdp_images_s3 / feature_image_s3 */
+function getProductImageUrls(product) {
+  const minio = product.images_minio;
+  if (minio && Array.isArray(minio) && minio.length > 0) {
+    return minio.map((key) =>
+      isAbsoluteUrl(key) ? key : `${API_BASE}/products/image/${encodeURIComponent(key)}`
+    );
+  }
+  if (product.pdp_images_s3 && Array.isArray(product.pdp_images_s3)) {
+    return product.pdp_images_s3;
+  }
+  if (product.feature_image_s3) return [product.feature_image_s3];
+  return [];
+}
+
 export default function EcomDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -73,11 +95,8 @@ export default function EcomDetail() {
   const priceDisplay = product.price_usd != null
     ? `$${Number(product.price_usd).toFixed(2)}`
     : '—';
-  const images = product.pdp_images_s3 && Array.isArray(product.pdp_images_s3)
-    ? product.pdp_images_s3
-    : product.feature_image_s3
-      ? [product.feature_image_s3]
-      : [];
+  const images = getProductImageUrls(product);
+  const mainImageUrl = images.length > 0 ? images[0] : null;
 
   return (
     <>
@@ -120,9 +139,9 @@ export default function EcomDetail() {
               overflow: 'hidden',
               marginBottom: '12px'
             }}>
-              {product.feature_image_s3 ? (
+              {mainImageUrl ? (
                 <img
-                  src={product.feature_image_s3}
+                  src={mainImageUrl}
                   alt={product.product_name}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
@@ -208,6 +227,24 @@ export default function EcomDetail() {
               </a>
             )}
 
+            {(product.images_minio?.[0] || product.feature_image_s3) && (
+              <button
+                onClick={() => navigate(`/ecommerce/${id}/tryon`, { state: { product } })}
+                style={{
+                  padding: '12px 24px',
+                  marginRight: '10px',
+                  marginTop: '10px',
+                  backgroundColor: '#000',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '8px',
+                  fontSize: '16px',
+                  cursor: 'pointer',
+                }}
+              >
+                Try On
+              </button>
+            )}
             <button style={{
               padding: '15px 30px',
               marginTop: '10px',

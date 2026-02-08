@@ -4,6 +4,23 @@ import { useNavigate, useLocation} from 'react-router-dom';
 const API_BASE = 'http://localhost:8000/api/v1';
 const PRODUCTS_PER_PAGE = 12;
 
+/** True if value is full URL (jangan lewat proxy backend). */
+function isAbsoluteUrl(value) {
+  if (!value || typeof value !== 'string') return false;
+  const s = value.trim();
+  return s.startsWith('http://') || s.startsWith('https://');
+}
+
+/** URL gambar: utamakan images_minio (proxy), fallback feature_image_s3 */
+function getProductThumbnailUrl(product) {
+  const minio = product.images_minio;
+  if (minio && Array.isArray(minio) && minio.length > 0) {
+    const key = minio[0];
+    return isAbsoluteUrl(key) ? key : `${API_BASE}/products/image/${encodeURIComponent(key)}`;
+  }
+  return product.feature_image_s3 || null;
+}
+
 export default function BerandaEcom() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
@@ -84,14 +101,34 @@ export default function BerandaEcom() {
         boxSizing: 'border-box'
       }}>
 
-        {/* Search Bar */}
+        {/* Search Bar + Tombol Add */}
         <div style={{
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
+          gap: '12px',
           marginBottom: '40px',
           marginTop: '20px'
         }}>
+          <button
+            type="button"
+            onClick={() => navigate('/ecommerce/add')}
+            style={{
+              width: '52px',
+              height: '52px',
+              padding: '0',
+              fontSize: '14px',
+              fontWeight: '600',
+              border: '2px solid #ddd',
+              borderRadius: '8px',
+              outline: 'none',
+              cursor: 'pointer',
+              backgroundColor: '#fff',
+              flexShrink: 0
+            }}
+          >
+            Add
+          </button>
           <input
             type="text"
             placeholder="Cari produk (nama atau merek)..."
@@ -177,9 +214,11 @@ export default function BerandaEcom() {
                     justifyContent: 'center',
                     overflow: 'hidden'
                   }}>
-                    {product.feature_image_s3 ? (
+                    {(() => {
+                      const thumb = getProductThumbnailUrl(product);
+                      return thumb ? (
                       <img
-                        src={product.feature_image_s3}
+                        src={thumb}
                         alt={product.product_name}
                         style={{
                           width: '100%',
@@ -189,7 +228,8 @@ export default function BerandaEcom() {
                       />
                     ) : (
                       <span style={{ color: '#999' }}>No image</span>
-                    )}
+                    );
+                    })()}
                   </div>
                   <h3 style={{
                     margin: '10px 0',

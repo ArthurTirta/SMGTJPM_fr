@@ -36,6 +36,9 @@ function AI() {
     fromLeft: false,
   })
   const prevSizeBeforeFullscreenRef = useRef(DEFAULT_CHAT_SIZE)
+  const containerRef = useRef(null)
+  const [edgeCursor, setEdgeCursor] = useState('default')
+  const EDGE_SIZE = 12
 
   // Auto-scroll ke pesan terbaru
   const scrollToBottom = () => {
@@ -162,8 +165,40 @@ function AI() {
   }
 
   const handleContainerMouseDown = (e) => {
-    // Delegasikan ke handler umum: dia akan cek apakah klik dekat tepi / pojok
+    if (isFullscreen) return
     handleResizeMouseDown(e)
+  }
+
+  // Kursor resize saat hover di tepi (kiri, atas, kanan, bawah, pojok)
+  const handleContainerMouseMove = (e) => {
+    if (isFullscreen || resizeStateRef.current.resizing) {
+      setEdgeCursor('default')
+      return
+    }
+    const el = containerRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const fromLeft = e.clientX - rect.left
+    const fromRight = rect.right - e.clientX
+    const fromTop = e.clientY - rect.top
+    const fromBottom = rect.bottom - e.clientY
+    const hitLeft = fromLeft >= 0 && fromLeft <= EDGE_SIZE
+    const hitRight = fromRight >= 0 && fromRight <= EDGE_SIZE
+    const hitTop = fromTop >= 0 && fromTop <= EDGE_SIZE
+    const hitBottom = fromBottom >= 0 && fromBottom <= EDGE_SIZE
+    if (hitLeft && hitTop) setEdgeCursor('nwse-resize')
+    else if (hitLeft && hitBottom) setEdgeCursor('nesw-resize')
+    else if (hitRight && hitTop) setEdgeCursor('nesw-resize')
+    else if (hitRight && hitBottom) setEdgeCursor('nwse-resize')
+    else if (hitLeft) setEdgeCursor('ew-resize')
+    else if (hitRight) setEdgeCursor('ew-resize')
+    else if (hitTop) setEdgeCursor('ns-resize')
+    else if (hitBottom) setEdgeCursor('ns-resize')
+    else setEdgeCursor('default')
+  }
+
+  const handleContainerMouseLeave = () => {
+    setEdgeCursor('default')
   }
 
   const sendMessage = async () => {
@@ -260,16 +295,34 @@ function AI() {
       {/* Chat Container */}
       {isChatOpen && (
         <div
+          ref={containerRef}
           className="fixed bottom-20 right-4 bg-white border border-gray-300 rounded-lg shadow-2xl flex flex-col z-40"
           style={
             isFullscreen
               ? { width: '100vw', height: '100vh', right: 0, bottom: 0 }
-              : { width: chatSize.width, height: chatSize.height }
+              : { width: chatSize.width, height: chatSize.height, cursor: edgeCursor }
           }
           onMouseDown={handleContainerMouseDown}
+          onMouseMove={handleContainerMouseMove}
+          onMouseLeave={handleContainerMouseLeave}
         >
-          {/* Chat Header */}
-          <div className="bg-black text-white px-4 py-3 rounded-t-lg flex justify-between items-center">
+          {/* Resize handles di tepi + pojok (hanya mode jendela) - tidak stopPropagation agar klik sampai ke container */}
+          {!isFullscreen && (
+            <>
+              {/* Tepi */}
+              <div className="absolute left-0 top-0 bottom-0 w-3 z-10" style={{ cursor: 'ew-resize' }} aria-hidden />
+              <div className="absolute left-0 top-0 right-0 h-3 z-10" style={{ cursor: 'ns-resize' }} aria-hidden />
+              <div className="absolute right-0 top-0 bottom-0 w-3 z-10" style={{ cursor: 'ew-resize' }} aria-hidden />
+              <div className="absolute left-0 bottom-0 right-0 h-3 z-10" style={{ cursor: 'ns-resize' }} aria-hidden />
+              {/* Pojok: diagonal kiri-atas ke kanan-bawah (nwse) & diagonal kanan-atas ke kiri-bawah (nesw) */}
+              <div className="absolute left-0 top-0 w-3 h-3 z-20" style={{ cursor: 'nwse-resize' }} aria-hidden />
+              <div className="absolute right-0 top-0 w-3 h-3 z-20" style={{ cursor: 'nesw-resize' }} aria-hidden />
+              <div className="absolute left-0 bottom-0 w-3 h-3 z-20" style={{ cursor: 'nesw-resize' }} aria-hidden />
+              <div className="absolute right-0 bottom-0 w-3 h-3 z-20" style={{ cursor: 'nwse-resize' }} aria-hidden />
+            </>
+          )}
+          {/* Chat Header - stopPropagation agar klik tombol tidak memicu resize */}
+          <div className="bg-black text-white px-4 py-3 rounded-t-lg flex justify-between items-center" onMouseDown={(e) => e.stopPropagation()}>
             {/* Tombol kontrol di pojok kiri atas */}
             <div className="flex items-center space-x-2">
               <button
@@ -301,8 +354,8 @@ function AI() {
             </div>
           </div>
 
-          {/* Chat Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50">
+          {/* Chat Messages - stopPropagation agar klik tidak memicu resize */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50" onMouseDown={(e) => e.stopPropagation()}>
             {messages.length === 0 && (
               <div className="text-gray-500 text-center py-8">
                 <div className="text-2xl mb-2">👋</div>
@@ -384,8 +437,8 @@ function AI() {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Chat Input */}
-          <div className="border-t border-gray-200 p-3 bg-white rounded-b-lg">
+          {/* Chat Input - stopPropagation agar bisa fokus & ketik di mode jendela */}
+          <div className="border-t border-gray-200 p-3 bg-white rounded-b-lg" onMouseDown={(e) => e.stopPropagation()}>
             <div className="flex gap-2">
               <textarea
                 value={inputValue}
